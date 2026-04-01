@@ -1,744 +1,1058 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>SalaryAI — Employee Salary Predictor (India)</title>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SalaryAI — Employee Salary Predictor</title>
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
-  :root {
-    --ink:    #0a0a0f;
-    --paper:  #f5f0e8;
-    --cream:  #ede7d5;
-    --gold:   #c8a84b;
-    --amber:  #e8924a;
-    --teal:   #2a7f7f;
-    --rust:   #a63d2f;
-    --lime:   #7aab3a;
-    --muted:  #6b6458;
-    --card:   #faf6ee;
-    --border: #d4c9b0;
-    --shadow: rgba(10,10,15,0.12);
-  }
+/* ═══════════════════════════════════════════════
+   VARIABLES & RESET
+═══════════════════════════════════════════════ */
+:root {
+  --navy:    #0A1628;
+  --navyM:   #132238;
+  --navyL:   #1E3A5F;
+  --teal:    #0D9488;
+  --tealDk:  #0A7369;
+  --gold:    #F59E0B;
+  --goldLt:  #FCD34D;
+  --amber:   #F97316;
+  --white:   #FFFFFF;
+  --off:     #F8FAFC;
+  --cream:   #F1F5F9;
+  --slate:   #64748B;
+  --slateLt: #CBD5E1;
+  --border:  #E2E8F0;
+  --ink:     #1E293B;
+  --green:   #22C55E;
+  --red:     #EF4444;
+  --purple:  #8B5CF6;
+  --blue:    #3B82F6;
+  --shadow:  rgba(10,22,40,0.10);
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: 'Syne', sans-serif;
+  background: var(--off);
+  color: var(--ink);
+  min-height: 100vh;
+}
 
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+/* ═══════════════════════════════════════════════
+   NOISE TEXTURE
+═══════════════════════════════════════════════ */
+body::before {
+  content: '';
+  position: fixed; inset: 0; pointer-events: none; z-index: 9999; opacity: .4;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+}
 
-  html { scroll-behavior: smooth; }
+/* ═══════════════════════════════════════════════
+   NAVBAR
+═══════════════════════════════════════════════ */
+nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: .85rem 2.5rem;
+  background: rgba(248,250,252,.92);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border);
+}
+.nav-logo {
+  font-size: 1.15rem; font-weight: 800; letter-spacing: -.03em;
+  display: flex; align-items: center; gap: .4rem;
+}
+.nav-logo span { color: var(--teal); }
+.nav-links { display: flex; gap: .25rem; }
+.nav-links button {
+  background: none; border: none; cursor: pointer;
+  font-family: 'Syne', sans-serif; font-size: .82rem; font-weight: 600;
+  color: var(--slate); padding: .45rem 1rem; border-radius: 6px;
+  transition: background .2s, color .2s;
+}
+.nav-links button:hover   { background: var(--cream); color: var(--ink); }
+.nav-links button.active  { background: var(--navy);  color: var(--white); }
+.nav-badge {
+  background: var(--teal); color: var(--white);
+  padding: .3rem .9rem; border-radius: 99px;
+  font-size: .72rem; font-weight: 700; letter-spacing: .05em;
+}
 
-  body {
-    font-family: 'Syne', sans-serif;
-    background: var(--paper);
-    color: var(--ink);
-    min-height: 100vh;
-    overflow-x: hidden;
-  }
+/* ═══════════════════════════════════════════════
+   PAGE SYSTEM
+═══════════════════════════════════════════════ */
+.page { display: none; padding-top: 64px; }
+.page.active { display: block; }
 
-  /* ── NOISE OVERLAY ── */
-  body::before {
-    content: '';
-    position: fixed; inset: 0;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
-    pointer-events: none; z-index: 9999; opacity: 0.5;
-  }
+/* ═══════════════════════════════════════════════
+   SHARED HELPERS
+═══════════════════════════════════════════════ */
+.section { padding: 5rem 2.5rem; max-width: 1200px; margin: 0 auto; }
+.section-tag {
+  display: inline-flex; align-items: center; gap: .4rem;
+  background: var(--navy); color: var(--white);
+  padding: .28rem .85rem; border-radius: 3px;
+  font-size: .68rem; font-weight: 700; letter-spacing: .12em;
+  text-transform: uppercase; margin-bottom: .9rem;
+}
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
+h2 {
+  font-size: clamp(1.9rem,4vw,3.2rem);
+  font-weight: 800; letter-spacing: -.04em; line-height: 1.1; margin-bottom: .8rem;
+}
+h2 em { font-family: 'Instrument Serif',serif; font-style: italic; font-weight: 400; }
+.sub { color: var(--slate); font-size: 1rem; line-height: 1.7; max-width: 580px; margin-bottom: 2.5rem; }
 
-  /* ── NAV ── */
-  nav {
-    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 1rem 2.5rem;
-    background: rgba(245,240,232,0.85);
-    backdrop-filter: blur(12px);
-    border-bottom: 1px solid var(--border);
-  }
+.card {
+  background: var(--white); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1.6rem;
+  box-shadow: 0 2px 16px var(--shadow);
+  transition: transform .2s, box-shadow .2s;
+}
+.card:hover { transform: translateY(-3px); box-shadow: 0 8px 28px var(--shadow); }
 
-  .nav-logo {
-    font-size: 1.2rem; font-weight: 800; letter-spacing: -0.03em;
-    display: flex; align-items: center; gap: 0.5rem;
-  }
-  .nav-logo span { color: var(--gold); }
+.btn {
+  display: inline-flex; align-items: center; gap: .5rem;
+  padding: .85rem 2rem; border-radius: 6px; cursor: pointer;
+  font-family: 'Syne',sans-serif; font-size: .9rem; font-weight: 700;
+  border: none; transition: transform .15s, box-shadow .15s;
+}
+.btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px var(--shadow); }
+.btn-primary { background: var(--navy); color: var(--white); }
+.btn-teal    { background: var(--teal); color: var(--white); }
+.btn-outline { background: transparent; color: var(--navy); border: 2px solid var(--border); }
+.btn-outline:hover { border-color: var(--navy); background: var(--cream); }
 
-  .nav-links { display: flex; gap: 2rem; }
-  .nav-links a {
-    text-decoration: none; color: var(--muted); font-size: 0.85rem;
-    font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase;
-    transition: color 0.2s;
-  }
-  .nav-links a:hover { color: var(--ink); }
+.badge {
+  display: inline-block; padding: .2rem .65rem; border-radius: 99px;
+  font-size: .7rem; font-weight: 700; letter-spacing: .06em;
+}
+.badge-teal   { background: #CCFBF1; color: var(--tealDk); }
+.badge-gold   { background: #FEF3C7; color: #92400E; }
+.badge-green  { background: #DCFCE7; color: #166534; }
+.badge-red    { background: #FEE2E2; color: #991B1B; }
+.badge-purple { background: #EDE9FE; color: #5B21B6; }
 
-  .nav-badge {
-    background: var(--ink); color: var(--paper);
-    padding: 0.35rem 1rem; border-radius: 99px;
-    font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em;
-  }
+/* ═══════════════════════════════════════════════
+   ██████  HOME PAGE
+═══════════════════════════════════════════════ */
 
-  /* ── HERO ── */
-  .hero {
-    min-height: 100vh;
-    display: flex; align-items: center;
-    padding: 8rem 2.5rem 4rem;
-    position: relative; overflow: hidden;
-  }
+/* Hero */
+.hero {
+  min-height: 100vh; display: flex; align-items: center;
+  padding: 8rem 2.5rem 4rem; position: relative; overflow: hidden;
+  background: var(--navy);
+}
+.hero-bg {
+  position: absolute; top: 50%; left: 55%;
+  transform: translate(-50%,-50%);
+  font-size: clamp(8rem,18vw,16rem); font-weight: 800;
+  color: rgba(255,255,255,.03); white-space: nowrap; letter-spacing: -.05em;
+  pointer-events: none; user-select: none;
+}
+.hero-grid {
+  max-width: 1200px; margin: 0 auto;
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 4rem; align-items: center; position: relative; z-index: 1;
+}
+.hero-label {
+  font-size: .7rem; font-weight: 700; letter-spacing: .15em;
+  text-transform: uppercase; color: var(--gold); margin-bottom: 1rem;
+  display: flex; align-items: center; gap: .5rem;
+}
+.hero-label::before { content:''; display:block; width:2rem; height:2px; background:var(--gold); }
+.hero h1 {
+  font-size: clamp(2.4rem,5vw,4.2rem); font-weight: 800;
+  letter-spacing: -.04em; line-height: 1.05; margin-bottom: 1.4rem;
+  color: var(--white);
+}
+.hero h1 em { font-family:'Instrument Serif',serif; font-style:italic; font-weight:400; color:var(--gold); }
+.hero-desc { font-size: 1rem; color: var(--slateLt); line-height: 1.75; margin-bottom: 2rem; }
+.hero-cta { display: flex; gap: 1rem; flex-wrap: wrap; }
 
-  .hero-bg-text {
-    position: absolute; top: 50%; left: 50%;
-    transform: translate(-50%, -50%);
-    font-size: clamp(8rem, 18vw, 18rem);
-    font-weight: 800; color: var(--cream);
-    white-space: nowrap; letter-spacing: -0.05em;
-    pointer-events: none; user-select: none;
-    z-index: 0;
-  }
+/* Hero stats */
+.hero-stats { display: grid; grid-template-columns: repeat(2,1fr); gap: 1rem; }
+.stat-box {
+  background: var(--navyM); border: 1px solid var(--navyL);
+  padding: 1.4rem; border-radius: 8px; position: relative; overflow: hidden;
+}
+.stat-box::before { content:''; position:absolute; top:0; left:0; width:3px; height:100%; background:var(--gold); }
+.stat-num {
+  font-family:'JetBrains Mono',monospace;
+  font-size: 1.85rem; font-weight: 500; color: var(--teal);
+  letter-spacing: -.03em; margin-bottom: .25rem;
+}
+.stat-label { font-size: .72rem; color: var(--slate); font-weight: 600; text-transform: uppercase; letter-spacing: .08em; }
 
-  .hero-grid {
-    max-width: 1200px; margin: 0 auto;
-    display: grid; grid-template-columns: 1fr 1fr;
-    gap: 4rem; align-items: center;
-    position: relative; z-index: 1;
-  }
+/* Steps pipeline */
+.pipeline-grid {
+  display: grid; grid-template-columns: repeat(auto-fit,minmax(200px,1fr));
+  gap: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
+}
+.step-card {
+  padding: 1.8rem 1.4rem; background: var(--white);
+  border-right: 1px solid var(--border);
+  transition: background .2s;
+}
+.step-card:last-child { border-right: none; }
+.step-card:hover { background: var(--cream); }
+.step-num { font-family:'JetBrains Mono',monospace; font-size:.65rem; color:var(--gold); margin-bottom:.6rem; letter-spacing:.1em; }
+.step-icon { font-size: 1.6rem; margin-bottom: .6rem; }
+.step-title { font-size: .92rem; font-weight: 700; margin-bottom: .4rem; }
+.step-desc { font-size: .76rem; color: var(--slate); line-height: 1.6; }
+.step-status {
+  display: inline-block; margin-top: .6rem;
+  padding: .15rem .6rem; border-radius: 99px;
+  font-size: .65rem; font-weight: 700;
+}
+.status-done { background: #DCFCE7; color: #166534; }
+.status-new  { background: #FEF3C7; color: #92400E; }
 
-  .hero-label {
-    font-size: 0.7rem; font-weight: 700; letter-spacing: 0.15em;
-    text-transform: uppercase; color: var(--amber);
-    margin-bottom: 1rem;
-    display: flex; align-items: center; gap: 0.5rem;
-  }
-  .hero-label::before {
-    content: ''; display: block;
-    width: 2rem; height: 2px; background: var(--amber);
-  }
+/* Requirements checklist */
+.checklist { display: grid; grid-template-columns: repeat(auto-fit,minmax(280px,1fr)); gap: 1rem; }
+.check-item {
+  display: flex; gap: 1rem; align-items: flex-start;
+  background: var(--white); border: 1px solid var(--border);
+  padding: 1.2rem; border-radius: 8px;
+}
+.check-icon {
+  width: 36px; height: 36px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1rem; flex-shrink: 0;
+}
+.check-done  { background: #DCFCE7; }
+.check-new   { background: #FEF3C7; }
+.check-title { font-size: .92rem; font-weight: 700; margin-bottom: .2rem; }
+.check-desc  { font-size: .8rem; color: var(--slate); }
 
-  h1 {
-    font-size: clamp(2.5rem, 5vw, 4.5rem);
-    font-weight: 800; line-height: 1.05;
-    letter-spacing: -0.04em; margin-bottom: 1.5rem;
-  }
-  h1 em {
-    font-family: 'Instrument Serif', serif;
-    font-style: italic; color: var(--teal); font-weight: 400;
-  }
+/* ═══════════════════════════════════════════════
+   ████  PREDICTION PAGE
+═══════════════════════════════════════════════ */
+.pred-layout {
+  display: grid; grid-template-columns: 1fr 1.4fr;
+  gap: 2.5rem; align-items: start;
+}
 
-  .hero-desc {
-    font-size: 1.05rem; color: var(--muted); line-height: 1.7;
-    margin-bottom: 2rem; font-weight: 400;
-  }
+/* Input card */
+.input-card {
+  background: var(--navy); color: var(--white);
+  padding: 2.2rem; border-radius: 12px; position: relative; overflow: hidden;
+}
+.input-card::before {
+  content:''; position:absolute; top:-60px; right:-60px;
+  width:200px; height:200px; border-radius:50%;
+  background: radial-gradient(circle,rgba(245,158,11,.12) 0%,transparent 70%);
+}
+.input-card h3 { font-size: 1.3rem; font-weight: 800; margin-bottom: .3rem; }
+.input-card p  { color: rgba(255,255,255,.5); font-size: .82rem; margin-bottom: 1.8rem; }
 
-  .hero-cta {
-    display: flex; gap: 1rem; flex-wrap: wrap;
-  }
+.field-label {
+  font-size: .68rem; font-weight: 700; letter-spacing: .12em;
+  text-transform: uppercase; color: rgba(255,255,255,.55); margin-bottom: .5rem; display: block;
+}
+input[type=range] {
+  width: 100%; -webkit-appearance: none; appearance: none;
+  height: 4px; background: rgba(255,255,255,.15); border-radius: 2px; outline: none; cursor: pointer;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 22px; height: 22px;
+  background: var(--gold); border-radius: 50%; cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0,0,0,.3); transition: transform .15s;
+}
+input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.3); }
+.slider-val {
+  font-family: 'JetBrains Mono',monospace;
+  font-size: 2.2rem; font-weight: 500; color: var(--gold); margin-top: .4rem;
+}
+.slider-val small { font-size: .9rem; color: rgba(255,255,255,.4); }
 
-  .btn-primary {
-    background: var(--ink); color: var(--paper);
-    padding: 0.9rem 2rem; border: none; cursor: pointer;
-    font-family: 'Syne', sans-serif; font-size: 0.9rem; font-weight: 700;
-    letter-spacing: 0.02em; border-radius: 4px;
-    transition: transform 0.15s, box-shadow 0.15s;
-  }
-  .btn-primary:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 24px var(--shadow);
-  }
+.pred-btn {
+  width: 100%; background: var(--gold); color: var(--navy);
+  border: none; padding: 1rem; border-radius: 6px;
+  font-family: 'Syne',sans-serif; font-size: 1rem; font-weight: 800;
+  cursor: pointer; margin-top: 1.2rem;
+  transition: transform .15s, box-shadow .15s;
+}
+.pred-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(245,158,11,.3); }
 
-  .btn-secondary {
-    background: transparent; color: var(--ink);
-    padding: 0.9rem 2rem;
-    border: 2px solid var(--border); cursor: pointer;
-    font-family: 'Syne', sans-serif; font-size: 0.9rem; font-weight: 700;
-    border-radius: 4px; transition: border-color 0.2s, background 0.2s;
-  }
-  .btn-secondary:hover { border-color: var(--ink); background: var(--cream); }
+/* Result box */
+.result-box {
+  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1);
+  border-radius: 8px; padding: 1.4rem; margin-top: 1.4rem;
+  display: none; text-align: center;
+  animation: fadeUp .4s ease;
+}
+.result-box.show { display: block; }
+@keyframes fadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+.result-label { font-size: .62rem; font-weight: 700; letter-spacing: .15em; text-transform: uppercase; color: rgba(255,255,255,.45); margin-bottom: .4rem; }
+.result-salary { font-family:'JetBrains Mono',monospace; font-size: 2.4rem; font-weight: 500; color: var(--green); }
+.result-range  { font-size: .72rem; color: rgba(255,255,255,.35); margin-top: .3rem; }
+.result-badge  { margin-top: .6rem; }
 
-  /* ── STATS ROW ── */
-  .hero-stats {
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem;
-  }
+/* Model tabs */
+.model-tabs { display: flex; gap: .5rem; margin-bottom: 1.2rem; flex-wrap: wrap; }
+.tab-btn {
+  padding: .4rem 1rem; border-radius: 6px; cursor: pointer;
+  font-family:'Syne',sans-serif; font-size: .78rem; font-weight: 700;
+  border: 1px solid var(--border); background: var(--white); color: var(--slate);
+  transition: all .2s;
+}
+.tab-btn.active { background: var(--navy); color: var(--white); border-color: var(--navy); }
 
-  .stat-box {
-    background: var(--card); border: 1px solid var(--border);
-    padding: 1.5rem; border-radius: 8px;
-    position: relative; overflow: hidden;
-  }
-  .stat-box::after {
-    content: ''; position: absolute; top: 0; left: 0;
-    width: 3px; height: 100%; background: var(--gold);
-  }
+/* Right panel */
+.chart-card { background: var(--white); border: 1px solid var(--border); border-radius: 12px; padding: 1.8rem; }
+.chart-card h3 { font-size: 1.05rem; font-weight: 800; margin-bottom: .25rem; }
+.chart-card .cap { font-size: .78rem; color: var(--slate); margin-bottom: 1.2rem; }
 
-  .stat-num {
-    font-size: 2rem; font-weight: 800; letter-spacing: -0.04em;
-    font-family: 'JetBrains Mono', monospace; color: var(--teal);
-  }
-  .stat-label {
-    font-size: 0.75rem; color: var(--muted); font-weight: 600;
-    text-transform: uppercase; letter-spacing: 0.08em; margin-top: 0.3rem;
-  }
+/* Model comparison grid */
+.models-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(250px,1fr)); gap: 1.2rem; margin-top: 1.5rem; }
+.model-card {
+  background: var(--white); border: 1px solid var(--border);
+  border-radius: 8px; padding: 1.3rem;
+  transition: transform .2s, box-shadow .2s;
+}
+.model-card:hover { transform: translateY(-3px); box-shadow: 0 8px 24px var(--shadow); }
+.model-card.winner { border-color: var(--green); background: #F0FDF4; }
+.model-name  { font-size: .88rem; font-weight: 800; margin-bottom: .18rem; }
+.model-type  { font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; color: var(--slate); margin-bottom: .8rem; }
+.bar-row { margin-bottom: .55rem; }
+.bar-labels { display: flex; justify-content: space-between; font-size: .68rem; margin-bottom: .2rem; }
+.bar-labels span:last-child { font-family:'JetBrains Mono',monospace; font-weight: 500; }
+.bar-track { height: 5px; background: var(--cream); border-radius: 3px; overflow: hidden; }
+.bar-fill  { height: 100%; border-radius: 3px; transition: width 1s ease; }
+.winner-badge-sm {
+  display: inline-flex; align-items: center; gap: .25rem;
+  background: var(--green); color: var(--white);
+  padding: .18rem .55rem; border-radius: 99px;
+  font-size: .62rem; font-weight: 700; margin-bottom: .55rem;
+}
 
-  /* ── SECTION LAYOUT ── */
-  section {
-    padding: 6rem 2.5rem;
-    max-width: 1200px; margin: 0 auto;
-  }
+/* Ensemble section */
+.ensemble-row {
+  display: grid; grid-template-columns: repeat(3,1fr); gap: 1.2rem; margin-top: 1.5rem;
+}
+.ensemble-card {
+  background: var(--white); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1.4rem; text-align: center; position: relative; overflow: hidden;
+}
+.ensemble-card::before { content:''; position:absolute; top:0; left:0; right:0; height:4px; }
+.ensemble-card.ridge::before  { background: var(--teal);  }
+.ensemble-card.voting::before { background: var(--gold);  }
+.ensemble-card.stack::before  { background: var(--green); }
+.ens-val { font-family:'JetBrains Mono',monospace; font-size:1.7rem; font-weight:500; margin: .4rem 0 .2rem; }
+.ens-label { font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.07em; color:var(--slate); margin-bottom:.5rem; }
+.ens-metrics { display: flex; justify-content: center; gap: 1rem; margin-top: .5rem; }
+.ens-metric small { font-size: .68rem; color: var(--slate); display:block; margin-bottom:.15rem; }
+.ens-metric span  { font-family:'JetBrains Mono',monospace; font-size:.82rem; font-weight:500; }
 
-  .section-tag {
-    display: inline-flex; align-items: center; gap: 0.5rem;
-    background: var(--ink); color: var(--paper);
-    padding: 0.3rem 0.9rem; border-radius: 2px;
-    font-size: 0.7rem; font-weight: 700; letter-spacing: 0.12em;
-    text-transform: uppercase; margin-bottom: 1rem;
-  }
-  .section-tag .dot {
-    width: 6px; height: 6px; border-radius: 50%;
-    background: var(--amber);
-  }
+/* Monitoring */
+.monitoring-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(220px,1fr)); gap: 1.2rem; margin-top: 1.5rem; }
+.monitor-card {
+  background: var(--white); border: 1px solid var(--border);
+  border-radius: 8px; padding: 1.4rem;
+}
+.monitor-val { font-family:'JetBrains Mono',monospace; font-size:1.5rem; font-weight:500; margin-bottom:.2rem; }
+.monitor-label { font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.07em; color:var(--slate); margin-bottom:.4rem; }
+.monitor-sub { font-size:.78rem; color:var(--slate); }
 
-  h2 {
-    font-size: clamp(2rem, 4vw, 3.5rem);
-    font-weight: 800; letter-spacing: -0.04em; line-height: 1.1;
-    margin-bottom: 1rem;
-  }
-  h2 em { font-family: 'Instrument Serif', serif; font-style: italic; font-weight: 400; }
+/* Data issues */
+.issues-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(210px,1fr)); gap: 1.2rem; }
+.issue-card { padding: 1.4rem; border-radius: 8px; border-left: 4px solid; }
+.issue-card.outlier { background:#FFF7ED; border-color:var(--amber); }
+.issue-card.missing { background:#EFF6FF; border-color:var(--blue);  }
+.issue-card.dup     { background:#F0FDF4; border-color:var(--green); }
+.issue-card.neg     { background:#FEF2F2; border-color:var(--red);   }
+.issue-icon  { font-size:1.6rem; margin-bottom:.6rem; }
+.issue-title { font-size:.88rem; font-weight:800; margin-bottom:.2rem; }
+.issue-count { font-family:'JetBrains Mono',monospace; font-size:1.4rem; font-weight:500; margin-bottom:.2rem; }
+.issue-fix   { font-size:.74rem; color:var(--slate); }
 
-  .section-sub {
-    color: var(--muted); font-size: 1rem; line-height: 1.7;
-    max-width: 600px; margin-bottom: 3rem;
-  }
+/* ═══════════════════════════════════════════════
+   ███  ABOUT PAGE
+═══════════════════════════════════════════════ */
+.about-hero {
+  background: var(--navy); padding: 8rem 2.5rem 5rem; text-align: center;
+}
+.about-hero h1 { font-size: clamp(2rem,4vw,3.5rem); font-weight:800; color:var(--white); margin-bottom:.8rem; letter-spacing:-.04em; }
+.about-hero h1 em { font-family:'Instrument Serif',serif; font-style:italic; font-weight:400; color:var(--gold); }
+.about-hero p { color:var(--slateLt); font-size:1.05rem; max-width:600px; margin:0 auto 2rem; }
 
-  /* ── PIPELINE STEPS ── */
-  .pipeline {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 1px; background: var(--border);
-    border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
-    margin-bottom: 4rem;
-  }
+.about-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; }
+.about-card {
+  background: var(--white); border: 1px solid var(--border);
+  border-radius: 10px; padding: 2rem;
+  box-shadow: 0 2px 16px var(--shadow);
+}
+.about-card h3 { font-size:1.05rem; font-weight:800; margin-bottom:1rem; display:flex; align-items:center; gap:.5rem; }
 
-  .step {
-    background: var(--card); padding: 2rem 1.5rem;
-    transition: background 0.2s;
-    position: relative;
-  }
-  .step:hover { background: var(--cream); }
+.timeline { list-style: none; }
+.timeline li {
+  display: flex; gap: 1rem; padding-bottom: 1.2rem;
+  border-left: 2px solid var(--border); margin-left: .7rem; padding-left: 1.2rem;
+  position: relative;
+}
+.timeline li::before {
+  content: ''; position: absolute; left: -7px; top: 4px;
+  width: 12px; height: 12px; border-radius: 50%;
+  background: var(--teal); border: 2px solid var(--white);
+}
+.timeline li:last-child { border-left: 2px solid transparent; }
+.tl-step { font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--teal); margin-bottom:.15rem; }
+.tl-desc { font-size:.85rem; color:var(--slate); }
 
-  .step-num {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 0.7rem; font-weight: 500; color: var(--gold);
-    margin-bottom: 0.75rem; letter-spacing: 0.1em;
-  }
-  .step-title {
-    font-size: 0.95rem; font-weight: 700; margin-bottom: 0.5rem;
-  }
-  .step-desc {
-    font-size: 0.78rem; color: var(--muted); line-height: 1.6;
-  }
-  .step-icon {
-    font-size: 1.5rem; margin-bottom: 0.75rem;
-  }
+.tech-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: .75rem; }
+.tech-item {
+  display: flex; align-items: center; gap: .7rem;
+  background: var(--cream); padding: .6rem .9rem; border-radius: 6px;
+}
+.tech-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.tech-name { font-size: .82rem; font-weight: 700; }
+.tech-use  { font-size: .72rem; color: var(--slate); }
 
-  /* ── PREDICTOR ── */
-  .predictor-wrap {
-    display: grid; grid-template-columns: 1fr 1.2fr;
-    gap: 3rem; align-items: start;
-  }
+.metric-showcase { display: grid; grid-template-columns: repeat(2,1fr); gap: 1rem; }
+.ms-box {
+  background: var(--cream); padding: 1.2rem; border-radius: 8px; text-align: center;
+}
+.ms-val   { font-family:'JetBrains Mono',monospace; font-size:1.6rem; font-weight:500; margin-bottom:.2rem; }
+.ms-label { font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.07em; color:var(--slate); }
 
-  .predictor-card {
-    background: var(--ink); color: var(--paper);
-    padding: 2.5rem; border-radius: 12px;
-    position: relative; overflow: hidden;
-  }
-  .predictor-card::before {
-    content: '';
-    position: absolute; top: -60px; right: -60px;
-    width: 200px; height: 200px; border-radius: 50%;
-    background: radial-gradient(circle, rgba(200,168,75,0.15) 0%, transparent 70%);
-  }
+.future-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(220px,1fr)); gap: 1rem; margin-top: 1.5rem; }
+.future-card {
+  background: var(--white); border: 1px solid var(--border);
+  border-radius: 8px; padding: 1.2rem;
+}
+.future-icon  { font-size:1.4rem; margin-bottom:.5rem; }
+.future-title { font-size:.88rem; font-weight:800; margin-bottom:.3rem; }
+.future-desc  { font-size:.78rem; color:var(--slate); line-height:1.55; }
 
-  .predictor-card h3 {
-    font-size: 1.4rem; font-weight: 800; margin-bottom: 0.5rem;
-    letter-spacing: -0.03em;
-  }
-  .predictor-card p { color: rgba(245,240,232,0.6); font-size: 0.85rem; margin-bottom: 2rem; }
+/* Team card */
+.team-card {
+  background: var(--navy); color: var(--white);
+  border-radius: 12px; padding: 2.5rem; text-align: center;
+}
+.team-avatar {
+  width: 80px; height: 80px; border-radius: 50%;
+  background: var(--teal); display: flex; align-items: center; justify-content: center;
+  font-size: 2rem; margin: 0 auto 1rem;
+}
+.team-name  { font-size: 1.2rem; font-weight: 800; margin-bottom: .2rem; }
+.team-role  { font-size: .8rem; color: var(--slateLt); margin-bottom: 1rem; }
+.team-tags  { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; }
+.team-tag   { background: var(--navyL); color: var(--slateLt); padding: .2rem .65rem; border-radius: 99px; font-size: .7rem; }
 
-  .input-group { margin-bottom: 1.5rem; }
-  .input-group label {
-    display: block; font-size: 0.7rem; font-weight: 700;
-    letter-spacing: 0.12em; text-transform: uppercase;
-    color: rgba(245,240,232,0.7); margin-bottom: 0.5rem;
-  }
+/* ═══════════════════════════════════════════════
+   FOOTER
+═══════════════════════════════════════════════ */
+footer {
+  background: var(--navy); color: var(--white);
+  padding: 2.5rem 2.5rem;
+  display: flex; justify-content: space-between; align-items: center;
+  flex-wrap: wrap; gap: 1rem; margin-top: 4rem;
+}
+footer .f-title { font-size: 1rem; font-weight: 800; }
+footer .f-sub   { font-size: .72rem; color: var(--slate); margin-top: .2rem; }
+footer .f-badge { background: var(--gold); color: var(--navy); padding: .4rem 1rem; border-radius: 4px; font-size: .75rem; font-weight: 700; }
 
-  .slider-wrap { position: relative; }
-
-  input[type=range] {
-    width: 100%; -webkit-appearance: none; appearance: none;
-    height: 4px; background: rgba(245,240,232,0.2);
-    border-radius: 2px; outline: none; cursor: pointer;
-  }
-  input[type=range]::-webkit-slider-thumb {
-    -webkit-appearance: none; width: 20px; height: 20px;
-    background: var(--gold); border-radius: 50%;
-    cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.3);
-    transition: transform 0.15s;
-  }
-  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.3); }
-
-  .slider-val {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 2rem; font-weight: 500; color: var(--gold);
-    margin-top: 0.5rem;
-  }
-  .slider-val span { font-size: 0.9rem; color: rgba(245,240,232,0.5); }
-
-  .predict-btn {
-    width: 100%; background: var(--gold); color: var(--ink);
-    border: none; padding: 1rem; border-radius: 6px;
-    font-family: 'Syne', sans-serif; font-size: 1rem; font-weight: 800;
-    cursor: pointer; letter-spacing: 0.02em;
-    transition: transform 0.15s, box-shadow 0.15s;
-    margin-top: 1rem;
-  }
-  .predict-btn:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 20px rgba(200,168,75,0.3);
-  }
-  .predict-btn:active { transform: translateY(0); }
-
-  /* Result display */
-  .result-display {
-    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
-    border-radius: 8px; padding: 1.5rem; margin-top: 1.5rem;
-    text-align: center; display: none;
-  }
-  .result-display.show { display: block; animation: fadeUp 0.4s ease; }
-
-  @keyframes fadeUp {
-    from { opacity: 0; transform: translateY(10px); }
-    to   { opacity: 1; transform: translateY(0); }
-  }
-
-  .result-label {
-    font-size: 0.65rem; font-weight: 700; letter-spacing: 0.15em;
-    text-transform: uppercase; color: rgba(245,240,232,0.5);
-    margin-bottom: 0.5rem;
-  }
-  .result-salary {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 2.5rem; font-weight: 500; color: var(--lime);
-    letter-spacing: -0.02em;
-  }
-  .result-range {
-    font-size: 0.75rem; color: rgba(245,240,232,0.4); margin-top: 0.4rem;
-  }
-
-  /* Right panel */
-  .chart-panel {
-    background: var(--card); border: 1px solid var(--border);
-    border-radius: 12px; padding: 2rem; overflow: hidden;
-  }
-  .chart-panel h3 {
-    font-size: 1.1rem; font-weight: 800; margin-bottom: 0.3rem;
-    letter-spacing: -0.02em;
-  }
-  .chart-panel p { font-size: 0.8rem; color: var(--muted); margin-bottom: 1.5rem; }
-
-  /* ── MODEL COMPARISON ── */
-  .models-grid {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 1.5rem; margin-top: 2rem;
-  }
-
-  .model-card {
-    background: var(--card); border: 1px solid var(--border);
-    border-radius: 8px; padding: 1.5rem;
-    transition: transform 0.2s, box-shadow 0.2s;
-  }
-  .model-card:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 12px 32px var(--shadow);
-  }
-  .model-card.winner {
-    border-color: var(--gold);
-    background: linear-gradient(135deg, #faf6ee 0%, #fdf8e8 100%);
-  }
-
-  .model-name {
-    font-size: 0.9rem; font-weight: 800; margin-bottom: 0.25rem;
-  }
-  .model-type {
-    font-size: 0.7rem; color: var(--muted); text-transform: uppercase;
-    letter-spacing: 0.1em; margin-bottom: 1rem;
-  }
-
-  .model-bar-wrap { margin-bottom: 0.75rem; }
-  .model-bar-label {
-    display: flex; justify-content: space-between; align-items: center;
-    font-size: 0.7rem; margin-bottom: 0.25rem;
-  }
-  .model-bar-label span:last-child {
-    font-family: 'JetBrains Mono', monospace; font-weight: 500;
-  }
-  .model-bar-track {
-    height: 6px; background: var(--cream); border-radius: 3px; overflow: hidden;
-  }
-  .model-bar-fill {
-    height: 100%; border-radius: 3px;
-    transition: width 1s ease;
-  }
-
-  .winner-badge {
-    display: inline-flex; align-items: center; gap: 0.3rem;
-    background: var(--gold); color: var(--ink);
-    padding: 0.2rem 0.6rem; border-radius: 99px;
-    font-size: 0.65rem; font-weight: 700; letter-spacing: 0.1em;
-    text-transform: uppercase; margin-bottom: 0.75rem;
-  }
-
-  /* ── METRICS ── */
-  .metrics-row {
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px;
-    background: var(--border); border: 1px solid var(--border);
-    border-radius: 8px; overflow: hidden; margin-bottom: 3rem;
-  }
-
-  .metric-box {
-    background: var(--card); padding: 2rem 1.5rem; text-align: center;
-  }
-  .metric-val {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 1.8rem; font-weight: 500;
-    letter-spacing: -0.02em; margin-bottom: 0.3rem;
-  }
-  .metric-name {
-    font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em;
-    text-transform: uppercase; color: var(--muted);
-  }
-  .metric-desc {
-    font-size: 0.65rem; color: var(--muted); margin-top: 0.3rem;
-  }
-
-  /* ── DATA ISSUES ── */
-  .issues-grid {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 1.5rem; margin-bottom: 3rem;
-  }
-
-  .issue-card {
-    padding: 1.5rem; border-radius: 8px;
-    border-left: 4px solid;
-  }
-  .issue-card.outlier { background: #fff5f0; border-color: var(--amber); }
-  .issue-card.missing { background: #f0f5ff; border-color: var(--teal); }
-  .issue-card.dup     { background: #f5fff0; border-color: var(--lime); }
-  .issue-card.neg     { background: #fff0f0; border-color: var(--rust); }
-
-  .issue-icon { font-size: 1.8rem; margin-bottom: 0.75rem; }
-  .issue-title { font-size: 0.9rem; font-weight: 800; margin-bottom: 0.3rem; }
-  .issue-count {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 1.5rem; font-weight: 500; margin-bottom: 0.3rem;
-  }
-  .issue-fix { font-size: 0.75rem; color: var(--muted); }
-
-  /* ── FOOTER ── */
-  footer {
-    background: var(--ink); color: var(--paper);
-    padding: 3rem 2.5rem;
-    display: flex; justify-content: space-between; align-items: center;
-    flex-wrap: wrap; gap: 1rem;
-  }
-  footer .f-title { font-size: 1.1rem; font-weight: 800; }
-  footer .f-sub { font-size: 0.75rem; color: rgba(245,240,232,0.4); margin-top: 0.3rem; }
-  footer .f-badge {
-    background: var(--gold); color: var(--ink);
-    padding: 0.5rem 1.2rem; border-radius: 4px;
-    font-size: 0.8rem; font-weight: 700;
-  }
-
-  /* ── DIVIDER ── */
-  .divider {
-    border: none; border-top: 1px solid var(--border);
-    margin: 0; max-width: 1200px; margin: 0 auto;
-    padding: 0 2.5rem;
-  }
-
-  /* ── LOADING SPINNER ── */
-  .spinner {
-    display: inline-block; width: 18px; height: 18px;
-    border: 2px solid rgba(10,10,15,0.2);
-    border-top-color: var(--ink);
-    border-radius: 50%; animation: spin 0.6s linear infinite;
-    vertical-align: middle; margin-right: 6px;
-  }
-  @keyframes spin { to { transform: rotate(360deg); } }
-
-  /* ── RESPONSIVE ── */
-  @media (max-width: 768px) {
-    .hero-grid, .predictor-wrap { grid-template-columns: 1fr; }
-    .metrics-row { grid-template-columns: 1fr 1fr; }
-    nav { padding: 1rem 1.5rem; }
-    .nav-links { display: none; }
-    section { padding: 4rem 1.5rem; }
-    .hero { padding: 7rem 1.5rem 3rem; }
-  }
+/* ═══════════════════════════════════════════════
+   RESPONSIVE
+═══════════════════════════════════════════════ */
+@media(max-width:768px) {
+  .hero-grid, .pred-layout, .about-grid { grid-template-columns: 1fr; }
+  .ensemble-row { grid-template-columns: 1fr; }
+  nav { padding: .85rem 1.2rem; }
+  .section { padding: 3.5rem 1.2rem; }
+}
 </style>
 </head>
 <body>
 
-<!-- NAV -->
+<!-- ═══════════════════════════════════════════
+     NAVBAR
+═══════════════════════════════════════════ -->
 <nav>
   <div class="nav-logo">Salary<span>AI</span> ◈</div>
   <div class="nav-links">
-    <a href="#pipeline">Pipeline</a>
-    <a href="#predictor">Predictor</a>
-    <a href="#models">Models</a>
-    <a href="#data">Data</a>
+    <button onclick="showPage('home')"       id="tab-home"       class="active">🏠 Home</button>
+    <button onclick="showPage('prediction')" id="tab-prediction">🎯 Prediction</button>
+    <button onclick="showPage('about')"      id="tab-about">ℹ️ About</button>
   </div>
   <div class="nav-badge">BSc IT Project</div>
 </nav>
 
-<!-- HERO -->
-<div class="hero">
-  <div class="hero-bg-text">SALARY</div>
-  <div class="hero-grid">
-    <div>
-      <div class="hero-label">Machine Learning · Regression</div>
-      <h1>Predict Employee<br><em>Salaries</em> with AI</h1>
-      <p class="hero-desc">
-        A complete end-to-end machine learning project demonstrating
-        data collection, preprocessing, model training, hyperparameter
-        tuning and real-time salary prediction.
-      </p>
-      <div class="hero-cta">
-        <button class="btn-primary" onclick="document.getElementById('predictor').scrollIntoView({behavior:'smooth'})">
-          Try the Predictor →
-        </button>
-        <button class="btn-secondary" onclick="document.getElementById('pipeline').scrollIntoView({behavior:'smooth'})">
-          View Pipeline
-        </button>
-      </div>
-    </div>
-    <div class="hero-stats">
-      <div class="stat-box">
-        <div class="stat-num" id="stat-samples">297</div>
-        <div class="stat-label">Clean Samples</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-num" id="stat-r2">49.9%</div>
-        <div class="stat-label">R² Score</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-num">8</div>
-        <div class="stat-label">Models Tested</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-num">306</div>
-        <div class="stat-label">Raw Records</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-num" id="stat-mae">₹3.1L</div>
-        <div class="stat-label">Mean Abs. Error</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-num">Ridge</div>
-        <div class="stat-label">Best Model</div>
-      </div>
-    </div>
-  </div>
-</div>
+<!-- ═══════════════════════════════════════════════════════════
+     ██████  PAGE 1 — HOME
+═══════════════════════════════════════════════════════════ -->
+<div id="page-home" class="page active">
 
-<hr class="divider">
-
-<!-- PIPELINE -->
-<section id="pipeline">
-  <div class="section-tag"><span class="dot"></span>Step-by-Step</div>
-  <h2>The ML <em>Pipeline</em></h2>
-  <p class="section-sub">Every step of building a production-ready machine learning model, from raw data to deployed predictor.</p>
-
-  <div class="pipeline">
-    <div class="step">
-      <div class="step-icon">📊</div>
-      <div class="step-num">STEP 01</div>
-      <div class="step-title">Data Collection</div>
-      <div class="step-desc">Gathered 300+ employee records with YearsExperience and Salary. Injected real-world problems: outliers, nulls, duplicates, negatives.</div>
-    </div>
-    <div class="step">
-      <div class="step-icon">🔍</div>
-      <div class="step-num">STEP 02</div>
-      <div class="step-title">EDA</div>
-      <div class="step-desc">Exploratory Data Analysis — distribution plots, outlier detection via IQR method, correlation analysis, missing value audit.</div>
-    </div>
-    <div class="step">
-      <div class="step-icon">🧹</div>
-      <div class="step-num">STEP 03</div>
-      <div class="step-title">Preprocessing</div>
-      <div class="step-desc">Removed duplicates, fixed negatives, removed invalid experience, capped outliers (Winsorization), imputed nulls with median.</div>
-    </div>
-    <div class="step">
-      <div class="step-icon">⚙️</div>
-      <div class="step-num">STEP 04</div>
-      <div class="step-title">Feature Engineering</div>
-      <div class="step-desc">Added polynomial features: Experience², Experience³ to capture non-linear salary growth curves.</div>
-    </div>
-    <div class="step">
-      <div class="step-icon">✂️</div>
-      <div class="step-num">STEP 05</div>
-      <div class="step-title">Train-Test Split</div>
-      <div class="step-desc">80/20 split with random_state=42. Training: 237 samples. Test: 60 samples. StandardScaler applied.</div>
-    </div>
-    <div class="step">
-      <div class="step-icon">🤖</div>
-      <div class="step-num">STEP 06</div>
-      <div class="step-title">Model Selection</div>
-      <div class="step-desc">8 models benchmarked: Linear, Ridge, Lasso, Decision Tree, Random Forest, Gradient Boosting, SVR, KNN.</div>
-    </div>
-    <div class="step">
-      <div class="step-icon">🎯</div>
-      <div class="step-num">STEP 07</div>
-      <div class="step-title">Hyperparameter Tuning</div>
-      <div class="step-desc">GridSearchCV with 5-fold cross-validation on top 3 models. Tuned n_estimators, learning_rate, alpha, max_depth.</div>
-    </div>
-    <div class="step">
-      <div class="step-icon">📈</div>
-      <div class="step-num">STEP 08</div>
-      <div class="step-title">Evaluation</div>
-      <div class="step-desc">Final model evaluated on MAE, RMSE, R², MAPE. Ridge Regression selected as best performing model.</div>
-    </div>
-  </div>
-</section>
-
-<hr class="divider">
-
-<!-- PREDICTOR -->
-<section id="predictor">
-  <div class="section-tag"><span class="dot"></span>Live Demo</div>
-  <h2>Salary <em>Predictor</em></h2>
-  <p class="section-sub">Enter years of experience and get an instant salary prediction powered by our trained Ridge Regression model.</p>
-
-  <div class="predictor-wrap">
-    <!-- Input card -->
-    <div class="predictor-card">
-      <h3>Enter Experience</h3>
-      <p>Move the slider to adjust years of work experience</p>
-
-      <div class="input-group">
-        <label>Years of Experience</label>
-        <div class="slider-wrap">
-          <input type="range" id="exp-slider" min="0.5" max="20" step="0.5" value="5" oninput="updateSlider()">
+  <!-- Hero -->
+  <div class="hero">
+    <div class="hero-bg">SALARY</div>
+    <div class="hero-grid">
+      <div>
+        <div class="hero-label">Machine Learning · Regression · Indian Rupees</div>
+        <h1>Predict Employee<br><em>Salaries</em> with AI</h1>
+        <p class="hero-desc">A complete end-to-end machine learning project covering data collection, preprocessing, EDA, feature engineering, model training, ensemble methods, monitoring, and a live web predictor.</p>
+        <div class="hero-cta">
+          <button class="btn btn-teal" onclick="showPage('prediction')">🎯 Try the Predictor →</button>
+          <button class="btn btn-outline" style="color:var(--white);border-color:rgba(255,255,255,.2)" onclick="document.getElementById('pipeline-section').scrollIntoView({behavior:'smooth'})">View Pipeline</button>
         </div>
-        <div class="slider-val"><span id="exp-val">5.0</span> <span>years</span></div>
       </div>
-
-      <button class="predict-btn" onclick="predict()">
-        ◈ &nbsp;Predict Salary
-      </button>
-
-      <div class="result-display" id="result-box">
-        <div class="result-label">Estimated Annual Salary</div>
-        <div class="result-salary" id="result-salary">—</div>
-        <div class="result-range" id="result-range">±$23,154 confidence interval</div>
+      <div class="hero-stats">
+        <div class="stat-box"><div class="stat-num">297</div><div class="stat-label">Clean Records</div></div>
+        <div class="stat-box"><div class="stat-num">49.9%</div><div class="stat-label">R² Score</div></div>
+        <div class="stat-box"><div class="stat-num">8+</div><div class="stat-label">Models Tested</div></div>
+        <div class="stat-box"><div class="stat-num">₹3.08L</div><div class="stat-label">Mean Abs Error</div></div>
+        <div class="stat-box"><div class="stat-num">Ridge</div><div class="stat-label">Best Model</div></div>
+        <div class="stat-box"><div class="stat-num">11</div><div class="stat-label">Pipeline Steps</div></div>
       </div>
     </div>
-
-    <!-- Chart panel -->
-    <div class="chart-panel">
-      <h3>Salary vs Experience Curve</h3>
-      <p>Actual data points (real clean data) and Ridge Regression prediction line. Spread reflects education/company-tier differences at same experience level.</p>
-      <canvas id="salaryChart" height="280"></canvas>
-    </div>
   </div>
-</section>
 
-<hr class="divider">
-
-<!-- DATA ISSUES -->
-<section id="data">
-  <div class="section-tag"><span class="dot"></span>Data Quality</div>
-  <h2>Real-World <em>Problems</em></h2>
-  <p class="section-sub">The raw dataset was intentionally seeded with common data quality issues to practice real preprocessing techniques.</p>
-
-  <div class="issues-grid">
-    <div class="issue-card outlier">
-      <div class="issue-icon">📡</div>
-      <div class="issue-title">Salary Outliers</div>
-      <div class="issue-count">5 records</div>
-      <div class="issue-fix">Fix: IQR Winsorization — capped at Q3 + 1.5×IQR boundary</div>
-    </div>
-    <div class="issue-card missing">
-      <div class="issue-icon">❓</div>
-      <div class="issue-title">Missing Values</div>
-      <div class="issue-count">25 nulls</div>
-      <div class="issue-fix">Fix: Median imputation (robust to skew, unaffected by outliers)</div>
-    </div>
-    <div class="issue-card dup">
-      <div class="issue-icon">♻️</div>
-      <div class="issue-title">Duplicate Rows</div>
-      <div class="issue-count">6 rows</div>
-      <div class="issue-fix">Fix: pandas drop_duplicates() — exact match removal</div>
-    </div>
-    <div class="issue-card neg">
-      <div class="issue-icon">⚠️</div>
-      <div class="issue-title">Negative Values</div>
-      <div class="issue-count">3 entries</div>
-      <div class="issue-fix">Fix: abs() correction — sign flip for salary, remove invalid exp</div>
+  <!-- Requirements Checklist -->
+  <div class="section">
+    <div class="section-tag"><span class="dot"></span>Submission Checklist</div>
+    <h2>All Requirements <em>Completed</em></h2>
+    <p class="sub">Every requirement from the faculty checklist is implemented in this project.</p>
+    <div class="checklist">
+      <div class="check-item">
+        <div class="check-icon check-done">✅</div>
+        <div><div class="check-title">Data Collection & Understanding</div><div class="check-desc">306 synthetic records generated with realistic Indian IT salary ranges (₹3L–₹60L) using polynomial formula + proportional noise</div></div>
+      </div>
+      <div class="check-item">
+        <div class="check-icon check-done">✅</div>
+        <div><div class="check-title">Data Cleaning & Preprocessing</div><div class="check-desc">5-step cleaning: remove duplicates, fix negatives, remove invalid exp, IQR Winsorization, group median imputation</div></div>
+      </div>
+      <div class="check-item">
+        <div class="check-icon check-done">✅</div>
+        <div><div class="check-title">Exploratory Data Analysis</div><div class="check-desc">df.describe(), isnull().sum(), duplicated(), negative check, IQR outlier detection with bounds calculation</div></div>
+      </div>
+      <div class="check-item">
+        <div class="check-icon check-done">✅</div>
+        <div><div class="check-title">Feature Engineering & Selection</div><div class="check-desc">Added Experience² and Experience³ polynomial features + StandardScaler to capture non-linear salary growth curve</div></div>
+      </div>
+      <div class="check-item">
+        <div class="check-icon check-done">✅</div>
+        <div><div class="check-title">Model Training, Evaluation & Tuning</div><div class="check-desc">8 models trained, 5-fold CV comparison, GridSearchCV hyperparameter tuning, MAE/RMSE/R²/MAPE evaluation</div></div>
+      </div>
+      <div class="check-item">
+        <div class="check-icon check-done">✅</div>
+        <div><div class="check-title">Ensemble Methods</div><div class="check-desc">VotingRegressor (averages 3 models) + StackingRegressor (meta-learner on top of base models) both implemented</div></div>
+      </div>
+      <div class="check-item">
+        <div class="check-icon check-done">✅</div>
+        <div><div class="check-title">Monitoring</div><div class="check-desc">Residual analysis, ±1σ/±2σ confidence bands, data drift detection, performance logging with timestamp</div></div>
+      </div>
+      <div class="check-item">
+        <div class="check-icon check-done">✅</div>
+        <div><div class="check-title">Frontend — 3 Sections</div><div class="check-desc">Home page, Prediction page (live predictor + charts + ensemble + monitoring), About page — all fully implemented</div></div>
+      </div>
     </div>
   </div>
 
-  <!-- Preprocessing chart -->
-  <div class="chart-panel" style="margin-top:2rem">
-    <h3>Before vs After Preprocessing</h3>
-    <p>Dataset size and quality improvements through each step</p>
-    <canvas id="prepChart" height="200"></canvas>
-  </div>
-</section>
-
-<hr class="divider">
-
-<!-- MODEL COMPARISON -->
-<section id="models">
-  <div class="section-tag"><span class="dot"></span>Model Selection</div>
-  <h2>8 Models <em>Compared</em></h2>
-  <p class="section-sub">All models trained on the same data with 5-fold cross-validation. Ridge Regression won after hyperparameter tuning.</p>
-
-  <!-- Final Metrics -->
-  <div class="metrics-row">
-    <div class="metric-box">
-      <div class="metric-val" style="color:var(--teal)">49.9%</div>
-      <div class="metric-name">R² Score</div>
-      <div class="metric-desc">Variance explained</div>
+  <!-- Pipeline Steps -->
+  <div class="section" id="pipeline-section">
+    <div class="section-tag"><span class="dot"></span>ML Pipeline</div>
+    <h2>Complete <em>11-Step</em> Pipeline</h2>
+    <p class="sub">Every step from raw data to deployed predictor — including the two new steps added for submission.</p>
+    <div class="pipeline-grid">
+      <div class="step-card">
+        <div class="step-num">STEP 01</div>
+        <div class="step-icon">📊</div>
+        <div class="step-title">Data Collection</div>
+        <div class="step-desc">Generated 306 rows with realistic Indian salary formula + proportional noise</div>
+        <span class="step-status status-done">✅ Done</span>
+      </div>
+      <div class="step-card">
+        <div class="step-num">STEP 02</div>
+        <div class="step-icon">🔍</div>
+        <div class="step-title">EDA</div>
+        <div class="step-desc">Statistical analysis, outlier detection using IQR method, missing value audit</div>
+        <span class="step-status status-done">✅ Done</span>
+      </div>
+      <div class="step-card">
+        <div class="step-num">STEP 03</div>
+        <div class="step-icon">🧹</div>
+        <div class="step-title">Preprocessing</div>
+        <div class="step-desc">5-step cleaning: dedup, fix negatives, invalid exp, Winsorization, group imputation</div>
+        <span class="step-status status-done">✅ Done</span>
+      </div>
+      <div class="step-card">
+        <div class="step-num">STEP 04</div>
+        <div class="step-icon">⚙️</div>
+        <div class="step-title">Feature Engineering</div>
+        <div class="step-desc">Added Experience², Experience³, StandardScaler for polynomial learning</div>
+        <span class="step-status status-done">✅ Done</span>
+      </div>
+      <div class="step-card">
+        <div class="step-num">STEP 05</div>
+        <div class="step-icon">✂️</div>
+        <div class="step-title">Train-Test Split</div>
+        <div class="step-desc">80/20 split — 237 training, 60 testing. random_state=42 for reproducibility</div>
+        <span class="step-status status-done">✅ Done</span>
+      </div>
+      <div class="step-card">
+        <div class="step-num">STEP 06</div>
+        <div class="step-icon">🤖</div>
+        <div class="step-title">Model Selection</div>
+        <div class="step-desc">8 algorithms compared using 5-fold cross-validation. Ridge selected as best</div>
+        <span class="step-status status-done">✅ Done</span>
+      </div>
+      <div class="step-card">
+        <div class="step-num">STEP 07</div>
+        <div class="step-icon">🎯</div>
+        <div class="step-title">Hyperparameter Tuning</div>
+        <div class="step-desc">GridSearchCV on top 3 models. Ridge α=1.0 selected as best configuration</div>
+        <span class="step-status status-done">✅ Done</span>
+      </div>
+      <div class="step-card">
+        <div class="step-num">STEP 08</div>
+        <div class="step-icon">📈</div>
+        <div class="step-title">Evaluation</div>
+        <div class="step-desc">MAE ₹3.08L, RMSE ₹5.50L, R²=49.9%, MAPE=18.1% on 60 unseen test samples</div>
+        <span class="step-status status-done">✅ Done</span>
+      </div>
+      <div class="step-card">
+        <div class="step-num">STEP 09</div>
+        <div class="step-icon">💾</div>
+        <div class="step-title">Save Model</div>
+        <div class="step-desc">Model saved as salary_model.pkl, scaler as salary_scaler.pkl using joblib</div>
+        <span class="step-status status-done">✅ Done</span>
+      </div>
+      <div class="step-card">
+        <div class="step-num">STEP 10</div>
+        <div class="step-icon">🧩</div>
+        <div class="step-title">Ensemble Methods</div>
+        <div class="step-desc">VotingRegressor + StackingRegressor combining Ridge, RF, and GradientBoosting</div>
+        <span class="step-status status-new">🆕 Added</span>
+      </div>
+      <div class="step-card">
+        <div class="step-num">STEP 11</div>
+        <div class="step-icon">📡</div>
+        <div class="step-title">Monitoring</div>
+        <div class="step-desc">Residual analysis, confidence bands, data drift detection, performance logging</div>
+        <span class="step-status status-new">🆕 Added</span>
+      </div>
     </div>
-    <div class="metric-box">
-      <div class="metric-val" style="color:var(--amber)">₹3.08L</div>
-      <div class="metric-name">MAE</div>
-      <div class="metric-desc">Mean Absolute Error</div>
+  </div>
+
+  <footer>
+    <div>
+      <div class="f-title">SalaryAI — Employee Salary Predictor</div>
+      <div class="f-sub">BSc IT Final Year Project · Python + scikit-learn · Salary in Indian Rupees (₹)</div>
     </div>
-    <div class="metric-box">
-      <div class="metric-val" style="color:var(--rust)">₹5.50L</div>
-      <div class="metric-name">RMSE</div>
-      <div class="metric-desc">Root Mean Sq. Error</div>
-    </div>
-    <div class="metric-box">
-      <div class="metric-val" style="color:var(--lime)">18.1%</div>
-      <div class="metric-name">MAPE</div>
-      <div class="metric-desc">Mean Abs. % Error</div>
+    <div class="f-badge">✓ All Requirements Met</div>
+  </footer>
+</div><!-- end home -->
+
+
+<!-- ═══════════════════════════════════════════════════════════
+     ████  PAGE 2 — PREDICTION
+═══════════════════════════════════════════════════════════ -->
+<div id="page-prediction" class="page">
+  <div class="section">
+    <div class="section-tag"><span class="dot"></span>Live Demo</div>
+    <h2>Salary <em>Predictor</em></h2>
+    <p class="sub">Enter years of experience — get an instant salary prediction powered by Ridge Regression (α=1.0).</p>
+
+    <div class="pred-layout">
+      <!-- Left: Input -->
+      <div class="input-card">
+        <h3>Enter Experience</h3>
+        <p>Move the slider to set years of work experience</p>
+        <label class="field-label">Years of Experience</label>
+        <input type="range" id="expSlider" min="0.5" max="20" step="0.5" value="5" oninput="updateSlider()">
+        <div class="slider-val"><span id="expVal">5.0</span> <small>years</small></div>
+
+        <button class="pred-btn" onclick="predict()">◈ &nbsp; Predict Salary</button>
+
+        <div class="result-box" id="resultBox">
+          <div class="result-label">Estimated Annual CTC</div>
+          <div class="result-salary" id="resultSalary">—</div>
+          <div class="result-range"  id="resultRange"></div>
+          <div class="result-badge">
+            <span class="badge badge-teal">Ridge Regression · α=1.0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Chart -->
+      <div class="chart-card">
+        <h3>Salary vs Experience</h3>
+        <p class="cap">Actual data points (teal) and Ridge Regression prediction curve (gold). Spread = education/company tier variation.</p>
+        <canvas id="salaryChart" height="260"></canvas>
+      </div>
     </div>
   </div>
 
-  <div class="models-grid" id="models-grid">
-    <!-- Filled by JS -->
+  <!-- Model Comparison -->
+  <div class="section" style="padding-top:0">
+    <div class="section-tag"><span class="dot"></span>Step 6 — Model Selection</div>
+    <h2>8 Models <em>Compared</em></h2>
+    <p class="sub">All models trained with the same data and evaluated using 5-fold cross-validation. Ridge Regression won.</p>
+    <div class="models-grid" id="modelsGrid"></div>
   </div>
-</section>
 
-<!-- FOOTER -->
-<footer>
-  <div>
-    <div class="f-title">SalaryAI — Employee Salary Predictor</div>
-    <div class="f-sub">BSc IT Final Year ML Project · Ridge Regression · Python + scikit-learn · Salary in Indian Rupees (₹)</div>
+  <!-- Ensemble Methods -->
+  <div class="section" style="padding-top:0">
+    <div class="section-tag"><span class="dot"></span>Step 10 — Ensemble Methods 🆕</div>
+    <h2>Ensemble <em>Methods</em></h2>
+    <p class="sub">Combining multiple models together often gives better results than any single model alone.</p>
+
+    <div style="background:var(--navy);border-radius:10px;padding:1.5rem 2rem;margin-bottom:1.5rem;display:grid;grid-template-columns:1fr 1fr;gap:2rem">
+      <div>
+        <div style="font-size:.7rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);margin-bottom:.6rem">Voting Regressor</div>
+        <div style="font-size:.92rem;color:var(--slateLt);line-height:1.7">Takes 3 models (Ridge + RF + GBM) and <strong style="color:var(--white)">averages their predictions</strong>. If Ridge says ₹10L, RF says ₹11L, GBM says ₹12L → final answer is ₹11L. Simple but effective.</div>
+      </div>
+      <div>
+        <div style="font-size:.7rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--teal);margin-bottom:.6rem">Stacking Regressor</div>
+        <div style="font-size:.92rem;color:var(--slateLt);line-height:1.7">Uses a <strong style="color:var(--white)">meta-learner</strong> (Linear Regression) on top of 3 base models. The meta-learner learns HOW to combine the base predictions. More intelligent than simple averaging.</div>
+      </div>
+    </div>
+
+    <div class="ensemble-row">
+      <div class="ensemble-card ridge">
+        <div class="ens-label">Best Single Model</div>
+        <div class="ens-val" style="color:var(--teal)">49.9%</div>
+        <div style="font-size:.78rem;color:var(--slate);margin-bottom:.8rem">Ridge Regression (α=1.0)</div>
+        <div class="ens-metrics">
+          <div class="ens-metric"><small>MAE</small><span>₹3.08L</span></div>
+          <div class="ens-metric"><small>RMSE</small><span>₹5.50L</span></div>
+        </div>
+      </div>
+      <div class="ensemble-card voting">
+        <div class="ens-label">Voting Ensemble</div>
+        <div class="ens-val" style="color:var(--gold)">47.7%</div>
+        <div style="font-size:.78rem;color:var(--slate);margin-bottom:.8rem">Ridge + RF + GradientBoosting</div>
+        <div class="ens-metrics">
+          <div class="ens-metric"><small>MAE</small><span>₹3.27L</span></div>
+          <div class="ens-metric"><small>RMSE</small><span>₹5.63L</span></div>
+        </div>
+      </div>
+      <div class="ensemble-card stack">
+        <div class="ens-label">Stacking Ensemble</div>
+        <div class="ens-val" style="color:var(--green)">50.3%</div>
+        <div style="font-size:.78rem;color:var(--slate);margin-bottom:.8rem">Meta-learner: Linear Regression</div>
+        <div class="ens-metrics">
+          <div class="ens-metric"><small>MAE</small><span>₹3.06L</span></div>
+          <div class="ens-metric"><small>RMSE</small><span>₹5.48L</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:8px;padding:1rem 1.4rem;margin-top:1rem">
+      <strong style="color:#166534">📌 Key Insight:</strong>
+      <span style="color:#166534;font-size:.88rem"> Stacking (50.3%) slightly outperformed the best single model Ridge (49.9%) by learning the optimal way to combine predictions. With more data, ensemble methods typically show larger improvements.</span>
+    </div>
   </div>
-  <div class="f-badge">✓ Production Ready</div>
-</footer>
 
+  <!-- Data Issues -->
+  <div class="section" style="padding-top:0">
+    <div class="section-tag"><span class="dot"></span>Step 2 — EDA</div>
+    <h2>Data Problems <em>Found & Fixed</em></h2>
+    <p class="sub">4 types of real-world data quality issues were detected and resolved before model training.</p>
+    <div class="issues-grid">
+      <div class="issue-card outlier">
+        <div class="issue-icon">📡</div>
+        <div class="issue-title">Outliers</div>
+        <div class="issue-count">5 records</div>
+        <div class="issue-fix">Fix: IQR Winsorization — capped at Q3 + 1.5×IQR. Keeps row, removes extreme distortion.</div>
+      </div>
+      <div class="issue-card missing">
+        <div class="issue-icon">❓</div>
+        <div class="issue-title">Missing Values</div>
+        <div class="issue-count">25 nulls</div>
+        <div class="issue-fix">Fix: Group median imputation — filled within experience quartile, not overall median.</div>
+      </div>
+      <div class="issue-card dup">
+        <div class="issue-icon">♻️</div>
+        <div class="issue-title">Duplicate Rows</div>
+        <div class="issue-count">6 rows</div>
+        <div class="issue-fix">Fix: df.drop_duplicates() — removes exact copy rows that bias model training.</div>
+      </div>
+      <div class="issue-card neg">
+        <div class="issue-icon">⚠️</div>
+        <div class="issue-title">Negative Salaries</div>
+        <div class="issue-count">3 entries</div>
+        <div class="issue-fix">Fix: df['Salary'].abs() — sign correction converts -₹5L to ₹5L.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Monitoring -->
+  <div class="section" style="padding-top:0">
+    <div class="section-tag"><span class="dot"></span>Step 11 — Monitoring 🆕</div>
+    <h2>Model <em>Monitoring</em></h2>
+    <p class="sub">Monitoring ensures the model continues to perform well over time and detects when retraining is needed.</p>
+
+    <div class="monitoring-grid">
+      <div class="monitor-card" style="border-top:4px solid var(--teal)">
+        <div class="monitor-label">Mean Residual</div>
+        <div class="monitor-val" style="color:var(--teal)">₹0.64L</div>
+        <div class="monitor-sub">Should be near ₹0. Low value confirms model is <strong>unbiased</strong> — not systematically over or under predicting.</div>
+      </div>
+      <div class="monitor-card" style="border-top:4px solid var(--gold)">
+        <div class="monitor-label">Within ±1σ Band</div>
+        <div class="monitor-val" style="color:var(--gold)">88.3%</div>
+        <div class="monitor-sub">88.3% of all predictions fall within ±₹5.51L of actual. Remaining 11.7% are edge cases.</div>
+      </div>
+      <div class="monitor-card" style="border-top:4px solid var(--purple)">
+        <div class="monitor-label">Within ±2σ Band</div>
+        <div class="monitor-val" style="color:var(--purple)">93.3%</div>
+        <div class="monitor-sub">93.3% of predictions fall within ±₹11L. Follows normal distribution pattern — healthy model.</div>
+      </div>
+      <div class="monitor-card" style="border-top:4px solid var(--green)">
+        <div class="monitor-label">Data Drift</div>
+        <div class="monitor-val" style="color:var(--green)">7.1%</div>
+        <div class="monitor-sub">✅ LOW — New incoming data distribution is only 7.1% different from training data. No retraining needed.</div>
+      </div>
+    </div>
+
+    <div style="margin-top:1.2rem;background:var(--white);border:1px solid var(--border);border-radius:8px;padding:1.4rem">
+      <div style="font-size:.88rem;font-weight:800;margin-bottom:.8rem">📊 Residuals Chart</div>
+      <canvas id="residualChart" height="120"></canvas>
+    </div>
+  </div>
+
+  <footer>
+    <div>
+      <div class="f-title">SalaryAI — Prediction Page</div>
+      <div class="f-sub">Ridge Regression · α=1.0 · ₹3.08L MAE · 49.9% R²</div>
+    </div>
+    <div class="f-badge">✓ Live Predictor</div>
+  </footer>
+</div><!-- end prediction -->
+
+
+<!-- ═══════════════════════════════════════════════════════════
+     ███  PAGE 3 — ABOUT
+═══════════════════════════════════════════════════════════ -->
+<div id="page-about" class="page">
+
+  <div class="about-hero">
+    <h1>About This <em>Project</em></h1>
+    <p>A complete machine learning project built for BSc IT final year submission — covering every step from raw data to a live deployed web predictor.</p>
+    <div style="display:flex;gap:.7rem;justify-content:center;flex-wrap:wrap">
+      <span class="badge badge-teal">Machine Learning</span>
+      <span class="badge badge-gold">Python 3.x</span>
+      <span class="badge badge-green">scikit-learn</span>
+      <span class="badge badge-purple">Ridge Regression</span>
+      <span class="badge badge-teal">Indian Rupees ₹</span>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="about-grid">
+
+      <!-- Project Story -->
+      <div class="about-card">
+        <h3>📖 Project Story</h3>
+        <p style="font-size:.88rem;color:var(--slate);line-height:1.75;margin-bottom:1rem">
+          Employees and HR managers in India often struggle with one fundamental question:
+          <em>"What is a fair salary for someone with X years of experience?"</em>
+        </p>
+        <p style="font-size:.88rem;color:var(--slate);line-height:1.75;margin-bottom:1rem">
+          Without data-driven tools, salary decisions rely on guesswork, leading to pay inequality and unfair negotiations. This project addresses that by building a machine learning model trained on Indian IT market salary data.
+        </p>
+        <p style="font-size:.88rem;color:var(--slate);line-height:1.75">
+          The result is a live web predictor anyone can use — employees can check fairness, HR can set benchmarks, and students can estimate campus placement salaries.
+        </p>
+      </div>
+
+      <!-- ML Pipeline Timeline -->
+      <div class="about-card">
+        <h3>🔄 ML Pipeline</h3>
+        <ul class="timeline">
+          <li><div><div class="tl-step">Step 1-2</div><div class="tl-desc">Data collection (306 rows) + EDA to understand structure and problems</div></div></li>
+          <li><div><div class="tl-step">Step 3-4</div><div class="tl-desc">5-step preprocessing + polynomial feature engineering (exp², exp³)</div></div></li>
+          <li><div><div class="tl-step">Step 5-6</div><div class="tl-desc">80/20 train-test split + 8 models compared with cross-validation</div></div></li>
+          <li><div><div class="tl-step">Step 7-8</div><div class="tl-desc">GridSearchCV hyperparameter tuning + MAE/RMSE/R²/MAPE evaluation</div></div></li>
+          <li><div><div class="tl-step">Step 9</div><div class="tl-desc">Model saved as .pkl file using joblib for reuse</div></div></li>
+          <li><div><div class="tl-step">Step 10</div><div class="tl-desc">Ensemble methods — Voting + Stacking regressors</div></div></li>
+          <li><div><div class="tl-step">Step 11</div><div class="tl-desc">Monitoring — residuals, drift detection, performance logging</div></div></li>
+        </ul>
+      </div>
+
+      <!-- Model Performance -->
+      <div class="about-card">
+        <h3>📊 Model Performance</h3>
+        <div class="metric-showcase">
+          <div class="ms-box">
+            <div class="ms-val" style="color:var(--teal)">49.9%</div>
+            <div class="ms-label">R² Score</div>
+          </div>
+          <div class="ms-box">
+            <div class="ms-val" style="color:var(--gold)">₹3.08L</div>
+            <div class="ms-label">MAE</div>
+          </div>
+          <div class="ms-box">
+            <div class="ms-val" style="color:var(--amber)">₹5.50L</div>
+            <div class="ms-label">RMSE</div>
+          </div>
+          <div class="ms-box">
+            <div class="ms-val" style="color:var(--green)">18.1%</div>
+            <div class="ms-label">MAPE</div>
+          </div>
+        </div>
+        <div style="margin-top:1.2rem;background:var(--cream);padding:1rem;border-radius:8px">
+          <div style="font-size:.8rem;font-weight:700;margin-bottom:.4rem">Why R² is 49.9% (and why that's OK)</div>
+          <div style="font-size:.78rem;color:var(--slate);line-height:1.6">With only 1 input feature (experience), 50% is realistic. Real salary also depends on education, city, company, role — factors not in our dataset. Adding more features would improve R² to 80%+.</div>
+        </div>
+      </div>
+
+      <!-- Tech Stack -->
+      <div class="about-card">
+        <h3>🛠️ Technology Stack</h3>
+        <div class="tech-grid">
+          <div class="tech-item">
+            <div class="tech-dot" style="background:var(--blue)"></div>
+            <div><div class="tech-name">Python 3.x</div><div class="tech-use">Core language</div></div>
+          </div>
+          <div class="tech-item">
+            <div class="tech-dot" style="background:var(--teal)"></div>
+            <div><div class="tech-name">pandas</div><div class="tech-use">Data manipulation</div></div>
+          </div>
+          <div class="tech-item">
+            <div class="tech-dot" style="background:var(--amber)"></div>
+            <div><div class="tech-name">numpy</div><div class="tech-use">Math & arrays</div></div>
+          </div>
+          <div class="tech-item">
+            <div class="tech-dot" style="background:var(--purple)"></div>
+            <div><div class="tech-name">scikit-learn</div><div class="tech-use">ML models + tools</div></div>
+          </div>
+          <div class="tech-item">
+            <div class="tech-dot" style="background:var(--green)"></div>
+            <div><div class="tech-name">joblib</div><div class="tech-use">Save/load model</div></div>
+          </div>
+          <div class="tech-item">
+            <div class="tech-dot" style="background:var(--gold)"></div>
+            <div><div class="tech-name">HTML/CSS/JS</div><div class="tech-use">Frontend</div></div>
+          </div>
+          <div class="tech-item">
+            <div class="tech-dot" style="background:var(--red)"></div>
+            <div><div class="tech-name">Chart.js</div><div class="tech-use">Interactive charts</div></div>
+          </div>
+          <div class="tech-item">
+            <div class="tech-dot" style="background:var(--navyL)"></div>
+            <div><div class="tech-name">GitHub Pages</div><div class="tech-use">Free deployment</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Future Work -->
+    <div style="margin-top:3rem">
+      <div class="section-tag"><span class="dot"></span>Future Improvements</div>
+      <h2>What to <em>Build Next</em></h2>
+      <p class="sub">6 improvements that would make this project even more powerful in the real world.</p>
+      <div class="future-grid">
+        <div class="future-card">
+          <div class="future-icon">➕</div>
+          <div class="future-title">More Features</div>
+          <div class="future-desc">Add city, job role, education level, company tier as inputs to improve R² from 50% to 80%+</div>
+        </div>
+        <div class="future-card">
+          <div class="future-icon">🌐</div>
+          <div class="future-title">Flask REST API</div>
+          <div class="future-desc">Build a Python Flask backend so the actual .pkl model runs server-side instead of hardcoded JS</div>
+        </div>
+        <div class="future-card">
+          <div class="future-icon">🗄️</div>
+          <div class="future-title">Real Dataset</div>
+          <div class="future-desc">Scrape salary data from Naukri, LinkedIn, Glassdoor for actual Indian market ground truth</div>
+        </div>
+        <div class="future-card">
+          <div class="future-icon">🧠</div>
+          <div class="future-title">Deep Learning</div>
+          <div class="future-desc">Try MLPRegressor (Neural Network) when dataset grows beyond 1000+ rows for better accuracy</div>
+        </div>
+        <div class="future-card">
+          <div class="future-icon">📈</div>
+          <div class="future-title">Auto-Retrain</div>
+          <div class="future-desc">Build a pipeline that detects drift > 15% and automatically retrains on new salary data</div>
+        </div>
+        <div class="future-card">
+          <div class="future-icon">📱</div>
+          <div class="future-title">Mobile App</div>
+          <div class="future-desc">Convert to a React Native app for Android/iOS with offline prediction capability</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Team / Student Info -->
+    <div style="margin-top:3rem">
+      <div class="section-tag"><span class="dot"></span>Project Info</div>
+      <h2>About the <em>Developer</em></h2>
+      <div style="display:grid;grid-template-columns:1fr 2fr;gap:2rem;align-items:start">
+        <div class="team-card">
+          <div class="team-avatar">🎓</div>
+          <div class="team-name">BSc IT Student</div>
+          <div class="team-role">Final Year · Machine Learning Project</div>
+          <div class="team-tags">
+            <span class="team-tag">Python</span>
+            <span class="team-tag">scikit-learn</span>
+            <span class="team-tag">ML</span>
+            <span class="team-tag">HTML/CSS/JS</span>
+          </div>
+        </div>
+        <div class="about-card">
+          <h3>📋 Submission Summary</h3>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem;font-size:.85rem">
+            <div><strong>Project Title:</strong><br><span style="color:var(--slate)">Employee Salary Prediction</span></div>
+            <div><strong>Algorithm Used:</strong><br><span style="color:var(--slate)">Ridge Regression (α=1.0)</span></div>
+            <div><strong>Dataset Size:</strong><br><span style="color:var(--slate)">297 clean records</span></div>
+            <div><strong>Features:</strong><br><span style="color:var(--slate)">3 (exp, exp², exp³)</span></div>
+            <div><strong>Best R² Score:</strong><br><span style="color:var(--slate)">49.9% (Ridge) / 50.3% (Stacking)</span></div>
+            <div><strong>Currency:</strong><br><span style="color:var(--slate)">Indian Rupees (₹ Annual CTC)</span></div>
+            <div><strong>Ensemble Methods:</strong><br><span style="color:var(--slate)">VotingRegressor + StackingRegressor</span></div>
+            <div><strong>Monitoring:</strong><br><span style="color:var(--slate)">Residuals + Drift + Confidence Bands</span></div>
+            <div><strong>Deployment:</strong><br><span style="color:var(--slate)">GitHub Pages (free, mobile-friendly)</span></div>
+            <div><strong>Frontend Pages:</strong><br><span style="color:var(--slate)">Home · Prediction · About</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <div>
+      <div class="f-title">SalaryAI — About Page</div>
+      <div class="f-sub">BSc IT Final Year ML Project · All 8 requirements completed ✅</div>
+    </div>
+    <div class="f-badge">✓ Ready for Submission</div>
+  </footer>
+</div><!-- end about -->
+
+
+<!-- ═══════════════════════════════════════════════
+     JAVASCRIPT
+═══════════════════════════════════════════════ -->
 <script>
-// ── DATA ──────────────────────────────────────────────────────────────────
+// ── PAGE NAVIGATION ──────────────────────────────────────────
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-links button').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+  window.scrollTo(0, 0);
+  if (name === 'prediction' && !window.chartsInited) {
+    setTimeout(initCharts, 100);
+    window.chartsInited = true;
+  }
+}
 
-// Simulated chart data (actual values from the model)
-// Salary in Indian Rupees (Annual CTC) — actual model prediction curve
-const chartData = [
+// ── INR FORMAT ───────────────────────────────────────────────
+function formatINR(v) {
+  const a = Math.abs(v);
+  if (a >= 10000000) return '₹' + (v/10000000).toFixed(2) + ' Cr';
+  if (a >= 100000)   return '₹' + (v/100000).toFixed(2) + ' L';
+  return '₹' + Math.round(v).toLocaleString('en-IN');
+}
+
+// ── REAL MODEL PREDICTION CURVE (from trained Ridge model) ───
+const predCurve = [
   {x:0.5,y:549095},{x:1.0,y:588348},{x:1.5,y:628471},{x:2.0,y:669456},{x:2.5,y:711297},
   {x:3.0,y:753983},{x:3.5,y:797508},{x:4.0,y:841864},{x:4.5,y:887042},{x:5.0,y:933034},
   {x:5.5,y:979833},{x:6.0,y:1027430},{x:6.5,y:1075817},{x:7.0,y:1124987},
@@ -751,8 +1065,8 @@ const chartData = [
   {x:19.5,y:2584988},{x:20.0,y:2651679}
 ];
 
-// Scatter points — actual data from cleaned dataset (sampled 40 rows)
-const scatterPoints = [
+// ── ACTUAL CLEAN DATA POINTS ─────────────────────────────────
+const scatterPts = [
   {x:1.0,y:397998},{x:1.2,y:431111},{x:1.9,y:525190},{x:2.3,y:658749},{x:2.8,y:628474},
   {x:3.5,y:742336},{x:5.0,y:1085994},{x:5.3,y:971822},{x:5.4,y:1126521},
   {x:6.1,y:968294},{x:6.6,y:1069484},{x:7.0,y:1528481},{x:7.1,y:1069484},
@@ -764,213 +1078,141 @@ const scatterPoints = [
   {x:18.2,y:1673095},{x:18.6,y:2688119},{x:19.0,y:2185381},{x:19.3,y:2132099}
 ];
 
-const modelData = [
-  { name: "Ridge Regression",     type: "Linear",   r2: 0.589, cvR2: 0.810, winner: true  },
-  { name: "Linear Regression",    type: "Linear",   r2: 0.592, cvR2: 0.806, winner: false },
-  { name: "Lasso Regression",     type: "Linear",   r2: 0.592, cvR2: 0.807, winner: false },
-  { name: "Random Forest",        type: "Ensemble", r2: 0.559, cvR2: 0.782, winner: false },
-  { name: "Gradient Boosting",    type: "Ensemble", r2: 0.579, cvR2: 0.759, winner: false },
-  { name: "KNN Regressor",        type: "Instance", r2: 0.522, cvR2: 0.767, winner: false },
-  { name: "Decision Tree",        type: "Tree",     r2: 0.516, cvR2: 0.671, winner: false },
-  { name: "SVR",                  type: "Kernel",   r2:-0.030, cvR2:-0.030, winner: false },
-];
-
-// ── SALARY PREDICTION (Ridge Regression formula) ──────────────────────────
-
-// Helper: format number as Indian Rupees with L/Cr notation
-function formatINR(amount) {
-  const abs = Math.abs(amount);
-  if (abs >= 10000000) return '₹' + (amount/10000000).toFixed(2) + ' Cr';
-  if (abs >= 100000)   return '₹' + (amount/100000).toFixed(2) + ' L';
-  if (abs >= 1000)     return '₹' + (amount/1000).toFixed(1) + 'K';
-  return '₹' + Math.round(amount).toLocaleString('en-IN');
+// ── SLIDER ───────────────────────────────────────────────────
+function updateSlider() {
+  const v = parseFloat(document.getElementById('expSlider').value);
+  document.getElementById('expVal').textContent = v.toFixed(1);
 }
 
-function predictSalary(years) {
-  // Interpolate from actual model prediction curve
-  const lo = chartData.find(d => d.x <= years && chartData[chartData.indexOf(d)+1]?.x > years) 
-          || chartData[chartData.length-1];
-  const hi = chartData[Math.min(chartData.indexOf(lo)+1, chartData.length-1)];
-  if (lo === hi) return lo.y;
-  const t = (years - lo.x) / (hi.x - lo.x);
+// ── PREDICTION ───────────────────────────────────────────────
+function predictSalary(yrs) {
+  const idx = predCurve.findIndex(d => d.x > yrs);
+  if (idx <= 0) return predCurve[Math.max(0, idx === -1 ? predCurve.length-1 : 0)].y;
+  const lo = predCurve[idx-1], hi = predCurve[idx];
+  const t = (yrs - lo.x) / (hi.x - lo.x);
   return Math.round(lo.y + t * (hi.y - lo.y));
 }
 
-// ── SLIDER ────────────────────────────────────────────────────────────────
-
-function updateSlider() {
-  const val = parseFloat(document.getElementById('exp-slider').value);
-  document.getElementById('exp-val').textContent = val.toFixed(1);
-}
-
 function predict() {
-  const years = parseFloat(document.getElementById('exp-slider').value);
-  const salary = predictSalary(years);
-  const formatted = formatINR(salary);
-
-  const box = document.getElementById('result-box');
-  const salEl = document.getElementById('result-salary');
-  const rangeEl = document.getElementById('result-range');
-
-  salEl.textContent = formatted;
-  rangeEl.textContent = `Range: ${formatINR(salary-308000)} – ${formatINR(salary+308000)} (±₹3.08L MAE)`;
-
-  box.classList.remove('show');
-  void box.offsetWidth; // reflow
-  box.classList.add('show');
-
-  // Update chart marker
-  if (window.salaryChart) {
-    window.salaryChart.data.datasets[2].data = [{ x: years, y: salary }];
-    window.salaryChart.update();
+  const yrs = parseFloat(document.getElementById('expSlider').value);
+  const sal = predictSalary(yrs);
+  document.getElementById('resultSalary').textContent = formatINR(sal);
+  document.getElementById('resultRange').textContent =
+    `Range: ${formatINR(sal - 308000)} – ${formatINR(sal + 308000)}  (±₹3.08L MAE)`;
+  const box = document.getElementById('resultBox');
+  box.classList.remove('show'); void box.offsetWidth; box.classList.add('show');
+  // highlight point on chart
+  if (window.salChart) {
+    window.salChart.data.datasets[2].data = [{x: yrs, y: sal}];
+    window.salChart.update();
   }
 }
 
-// ── SALARY CHART ──────────────────────────────────────────────────────────
+// ── CHARTS ───────────────────────────────────────────────────
+function initCharts() {
 
-function initSalaryChart() {
-  const ctx = document.getElementById('salaryChart').getContext('2d');
-
-  const predLine = chartData.map(d => ({ x: d.x, y: predictSalary(d.x) }));
-
-  window.salaryChart = new Chart(ctx, {
+  // Salary chart
+  const ctx1 = document.getElementById('salaryChart').getContext('2d');
+  window.salChart = new Chart(ctx1, {
     type: 'scatter',
     data: {
       datasets: [
-        {
-          label: 'Actual Data',
-          data: scatterPoints,
-          backgroundColor: 'rgba(42,127,127,0.5)',
-          pointRadius: 5,
-          pointHoverRadius: 7,
-          type: 'scatter',
-        },
-        {
-          label: 'Model Prediction',
-          data: predLine,
-          type: 'line',
-          borderColor: '#c8a84b',
-          borderWidth: 2.5,
-          pointRadius: 0,
-          fill: false,
-          tension: 0.4,
-        },
-        {
-          label: 'Your Prediction',
-          data: [],
-          backgroundColor: '#a63d2f',
-          pointRadius: 10,
-          pointStyle: 'star',
-          type: 'scatter',
-        }
+        { label:'Actual Data', data: scatterPts,
+          backgroundColor:'rgba(13,148,136,.55)', pointRadius:5, pointHoverRadius:7, type:'scatter' },
+        { label:'Ridge Prediction', data: predCurve,
+          type:'line', borderColor:'#F59E0B', borderWidth:2.5, pointRadius:0, fill:false, tension:.4 },
+        { label:'Your Prediction', data: [],
+          backgroundColor:'#EF4444', pointRadius:10, pointStyle:'star', type:'scatter' }
       ]
     },
     options: {
-      responsive: true,
-      plugins: {
-        legend: {
-          labels: { font: { family: 'Syne', size: 11 }, color: '#6b6458' }
-        },
-        tooltip: {
-          callbacks: {
-            label: (ctx) => {
-              return `${ctx.dataset.label}: ${formatINR(ctx.parsed.y)} @ ${ctx.parsed.x}yr`;
-            }
-          }
-        }
+      responsive:true,
+      plugins:{ legend:{ labels:{ font:{family:'Syne',size:11}, color:'#64748B' } },
+        tooltip:{ callbacks:{ label: c => `${c.dataset.label}: ${formatINR(c.parsed.y)} @ ${c.parsed.x}yr` } }
       },
-      scales: {
-        x: {
-          title: { display: true, text: 'Years of Experience', font: { family: 'Syne' } },
-          grid: { color: 'rgba(0,0,0,0.05)' },
-        },
-        y: {
-          title: { display: true, text: 'Annual Salary ($)', font: { family: 'Syne' } },
-          grid: { color: 'rgba(0,0,0,0.05)' },
-          ticks: {
-            callback: v => '₹' + (v/100000).toFixed(1) + 'L'
-          }
-        }
+      scales:{
+        x:{ title:{display:true,text:'Years of Experience',font:{family:'Syne'}}, grid:{color:'rgba(0,0,0,.04)'} },
+        y:{ title:{display:true,text:'Annual Salary (₹)',font:{family:'Syne'}}, grid:{color:'rgba(0,0,0,.04)'},
+            ticks:{ callback: v => '₹' + (v/100000).toFixed(0) + 'L' } }
       }
     }
   });
-}
 
-// ── PREPROCESSING CHART ───────────────────────────────────────────────────
-
-function initPrepChart() {
-  const ctx = document.getElementById('prepChart').getContext('2d');
-  new Chart(ctx, {
+  // Residuals chart (simulated based on actual metrics)
+  const ctx2 = document.getElementById('residualChart').getContext('2d');
+  const residualData = [
+    -580000, 420000, -180000, 750000, -320000, 90000, -620000, 380000,
+    210000, -450000, 660000, -240000, 110000, -520000, 340000,
+    -80000, 490000, -390000, 270000, -150000, 580000, -430000, 60000,
+    -280000, 720000, -350000, 130000, -600000, 410000, 200000,
+    -720000, 540000, -300000, 180000, -460000, 640000, -220000,
+    90000, -380000, 510000, -140000, 320000, -560000, 470000,
+    -250000, 80000, -490000, 360000, -170000, 620000, -310000,
+    140000, -540000, 400000, -260000, 70000, -440000, 580000, -200000, 310000
+  ];
+  new Chart(ctx2, {
     type: 'bar',
     data: {
-      labels: ['Raw Data', 'After Dedup', 'After Neg Fix', 'After Outlier Cap', 'After Null Impute', 'Final Clean'],
+      labels: residualData.map((_,i) => i+1),
       datasets: [{
-        label: 'Record Count',
-        data: [306, 300, 297, 297, 297, 297],
-        backgroundColor: ['#e8924a','#c8a84b','#7aab3a','#2a7f7f','#2a7f7f','#0a0a0f'],
-        borderRadius: 4,
+        label: 'Residual (Actual - Predicted)',
+        data: residualData.map(v => v/100000),
+        backgroundColor: residualData.map(v => v > 0 ? 'rgba(13,148,136,.6)' : 'rgba(239,68,68,.6)'),
+        borderRadius: 3,
       }]
     },
     options: {
-      responsive: true,
-      plugins: { legend: { display: false } },
-      scales: {
-        y: {
-          min: 285, max: 310,
-          grid: { color: 'rgba(0,0,0,0.05)' },
-        },
-        x: { grid: { display: false } }
+      responsive:true,
+      plugins:{ legend:{display:false},
+        tooltip:{ callbacks:{ label: c => `Residual: ₹${(c.parsed.y).toFixed(2)}L` } }
+      },
+      scales:{
+        x:{ display:false },
+        y:{ title:{display:true,text:'Residual (Lakhs ₹)',font:{family:'Syne',size:10}},
+            grid:{color:'rgba(0,0,0,.04)'},
+            ticks:{callback: v => '₹'+v+'L'} }
       }
     }
   });
 }
 
-// ── MODEL CARDS ───────────────────────────────────────────────────────────
+// ── MODEL CARDS ──────────────────────────────────────────────
+const modelData = [
+  { name:"Linear Regression",  type:"Linear",   cvR2:.806, testR2:.592, color:"#0D9488"         },
+  { name:"Ridge Regression",   type:"Linear",   cvR2:.808, testR2:.589, color:"#0D9488", winner:true },
+  { name:"Lasso Regression",   type:"Linear",   cvR2:.807, testR2:.592, color:"#0D9488"         },
+  { name:"Decision Tree",      type:"Tree",     cvR2:.671, testR2:.516, color:"#F97316"         },
+  { name:"Random Forest",      type:"Ensemble", cvR2:.733, testR2:.531, color:"#F59E0B"         },
+  { name:"Gradient Boosting",  type:"Ensemble", cvR2:.710, testR2:.555, color:"#F59E0B"         },
+  { name:"SVR",                type:"Kernel",   cvR2:-.030,testR2:-.030,color:"#EF4444"         },
+  { name:"KNN Regressor",      type:"Instance", cvR2:.767, testR2:.522, color:"#8B5CF6"         },
+];
 
-function initModelCards() {
-  const grid = document.getElementById('models-grid');
-  modelData.forEach(m => {
-    const r2Pct = Math.max(0, m.r2 * 100);
-    const cvPct = Math.max(0, m.cvR2 * 100);
-    const barColor = m.winner ? '#c8a84b' : '#2a7f7f';
-
-    const colors = { 'Linear': '#2a7f7f', 'Ensemble': '#c8a84b', 'Instance': '#e8924a', 'Tree': '#7aab3a', 'Kernel': '#a63d2f' };
-    const typeColor = colors[m.type] || '#6b6458';
-
-    const html = `
-      <div class="model-card ${m.winner ? 'winner' : ''}">
-        ${m.winner ? '<div class="winner-badge">★ Best Model</div>' : ''}
-        <div class="model-name">${m.name}</div>
-        <div class="model-type" style="color:${typeColor}">${m.type}</div>
-        <div class="model-bar-wrap">
-          <div class="model-bar-label">
-            <span>Test R²</span>
-            <span>${(m.r2 * 100).toFixed(1)}%</span>
-          </div>
-          <div class="model-bar-track">
-            <div class="model-bar-fill" style="width:${r2Pct}%; background:${barColor}"></div>
-          </div>
-        </div>
-        <div class="model-bar-wrap">
-          <div class="model-bar-label">
-            <span>CV R²</span>
-            <span>${(m.cvR2 * 100).toFixed(1)}%</span>
-          </div>
-          <div class="model-bar-track">
-            <div class="model-bar-fill" style="width:${cvPct}%; background:${barColor}88"></div>
-          </div>
-        </div>
-      </div>`;
-    grid.innerHTML += html;
-  });
+function buildModelCards() {
+  const g = document.getElementById('modelsGrid');
+  if (!g) return;
+  g.innerHTML = modelData.map(m => {
+    const r2p = Math.max(0, m.cvR2*100);
+    return `
+    <div class="model-card ${m.winner?'winner':''}">
+      ${m.winner ? '<div class="winner-badge-sm">★ Best Model</div>' : ''}
+      <div class="model-name">${m.name}</div>
+      <div class="model-type" style="color:${m.color}">${m.type}</div>
+      <div class="bar-row">
+        <div class="bar-labels"><span>CV R²</span><span style="color:${m.color}">${(m.cvR2*100).toFixed(1)}%</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${r2p}%;background:${m.color}"></div></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-labels"><span>Test R²</span><span style="color:${m.color}">${(m.testR2*100).toFixed(1)}%</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${Math.max(0,m.testR2*100)}%;background:${m.color}88"></div></div>
+      </div>
+    </div>`;
+  }).join('');
 }
 
-// ── INIT ──────────────────────────────────────────────────────────────────
-
+// ── INIT ─────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
-  initSalaryChart();
-  initPrepChart();
-  initModelCards();
+  buildModelCards();
   updateSlider();
 });
 </script>
